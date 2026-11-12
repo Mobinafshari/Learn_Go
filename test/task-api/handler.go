@@ -11,6 +11,8 @@ func (s *TaskStore) listTasks(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	w.Header().Set("Content-Type", "application/json")
 
 	if err := json.NewEncoder(w).Encode(s.tasks); err != nil {
@@ -22,7 +24,6 @@ func (s *TaskStore) createTask(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-
 	var input CreateTaskInput
 
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -34,6 +35,7 @@ func (s *TaskStore) createTask(
 		http.Error(w, "title is required", http.StatusBadRequest)
 		return
 	}
+	s.mu.Lock()
 
 	task := Task{
 		ID:          s.NextID,
@@ -41,6 +43,7 @@ func (s *TaskStore) createTask(
 		Description: input.Description,
 		Completed:   false,
 	}
+	s.mu.Unlock()
 
 	s.tasks = append(s.tasks, task)
 	s.NextID++
@@ -62,22 +65,33 @@ func (s *TaskStore) getTask(
 		http.Error(w, "invalid task ID", http.StatusBadRequest)
 		return
 	}
+	s.mu.RLock()
+	var targetTask Task
+	exists := false
 
 	for _, task := range s.tasks {
 		if task.ID == id {
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(task)
-			return
+			targetTask = task
+			exists = true
+			break
 		}
 	}
+	s.mu.RUnlock()
 
-	http.Error(w, "task not found", http.StatusNotFound)
+	if !exists {
+		http.Error(w, "task not found", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(targetTask)
 }
 
 func (s *TaskStore) updateTask(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
+
 	idStr := r.PathValue("id")
 
 	id, err := strconv.Atoi(idStr)
@@ -96,11 +110,13 @@ func (s *TaskStore) updateTask(
 		http.Error(w, "Title cannot be empty", http.StatusBadRequest)
 		return
 	}
+	var updated Task
+	exists := false
+	s.mu.Lock()
 
 	for i := range s.tasks {
 		task := &s.tasks[i]
 		if task.ID == id {
-			w.Header().Set("Content-Type", "application/json")
 			if input.Title != nil {
 				task.Title = *input.Title
 			}
@@ -112,12 +128,20 @@ func (s *TaskStore) updateTask(
 			if input.Completed != nil {
 				task.Completed = *input.Completed
 			}
-			json.NewEncoder(w).Encode(task)
-			return
+			updated = *task
+			exists = true
+			break
 
 		}
 	}
-	http.Error(w, "task not found", http.StatusNotFound)
+	s.mu.Unlock()
+	if !exists {
+		http.Error(w, "task not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+
+	json.NewEncoder(w).Encode(updated)
 
 }
 
@@ -125,7 +149,8 @@ func (s *TaskStore) deleteTask(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	idStr := r.PathValue("id")
 
 	id, err := strconv.Atoi(idStr)
