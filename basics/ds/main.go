@@ -1,31 +1,30 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+)
+
+type Degrees struct {
+	MATH      int32
+	PHYSICS   int32
+	CHEMISTRY int32
+}
 
 func main() {
-
-	studentGrades := map[string]int{
-		"Naser": 20,
-		"Jasem": 66,
+	intArray := [...]int32{1, 2, 3}
+	intSlice := make([]int32, 3, 8)
+	intSlice = append(intSlice, 4)
+	fmt.Println(intSlice, intArray)
+	studentsNames := [4]string{"naser", "hashem", "ghasem", "abbas"}
+	studentsDegrees := make(map[string]Degrees)
+	for _, student := range studentsNames {
+		studentsDegrees[student] = Degrees{
+			MATH:      16,
+			PHYSICS:   15,
+			CHEMISTRY: 20,
+		}
 	}
-	studentGrades["Naser"] = 99
-
-	naser, ok := studentGrades["Naser"]
-	if !ok {
-		return
-	}
-	fmt.Printf("Naser: %+v\n", naser)
-
-	if hashem, ok := studentGrades["Hashem"]; ok {
-		fmt.Printf("Hashem: %+v\n", hashem)
-	}
-
-	delete(studentGrades, "Naser")
-
-	classes := make(map[int]string)
-	classes[22] = "Collage"
-
-	fmt.Printf("%+v\n", classes)
+	fmt.Println(studentsDegrees)
 
 }
 
